@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CMS Studio - Admin Drag & Drop</title>
+  <!-- Quill Rich Text Editor Styles -->
+  <link href="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.snow.css" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-color: #f3f4f6;
+      --accent-color: #2563eb;
+      --border-color: #d1d5db;
+    }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      background-color: var(--bg-color);
+    }
+    header {
+      background: #1e293b;
+      color: #fff;
+      padding: 1rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header h1 { margin: 0; font-size: 1.5rem; }
+    .btn {
+      background: var(--accent-color);
+      color: white;
+      border: none;
+      padding: 0.5rem 1.2rem;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .btn:hover { background: #1d4ed8; }
+    
+    .workspace {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+    
+    /* Sidebar styling */
+    .sidebar {
+      width: 320px;
+      background: white;
+      border-right: 1px solid var(--border-color);
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+      overflow-y: auto;
+    }
+    .sidebar h3 { margin-top: 0; color: #1e293b; }
+    
+    .draggable-card {
+      background: #f8fafc;
+      border: 2px dashed #94a3b8;
+      padding: 1rem;
+      border-radius: 6px;
+      cursor: grab;
+      text-align: center;
+      font-weight: 600;
+      color: #475569;
+      transition: all 0.2s;
+    }
+    .draggable-card:active { cursor: grabbing; }
+    .draggable-card:hover {
+      background: #eff6ff;
+      border-color: var(--accent-color);
+      color: var(--accent-color);
+    }
+
+    /* Canvas workspace */
+    .canvas-container {
+      flex: 1;
+      padding: 2rem;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+    .canvas {
+      min-height: 400px;
+      background: white;
+      border: 2px dashed #cbd5e1;
+      border-radius: 8px;
+      padding: 2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.2rem;
+    }
+    .canvas.dragover {
+      border-color: var(--accent-color);
+      background-color: #f0fdf4;
+    }
+
+    /* Dropped elements standard wrapper */
+    .canvas-item {
+      position: relative;
+      padding: 1.5rem;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      background: #fff;
+    }
+    .canvas-item:hover {
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+    }
+    .canvas-item .delete-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: #ef4444;
+      color: white;
+      border: none;
+      border-radius: 50%;
+      width: 24px;
+      height: 24px;
+      cursor: pointer;
+    }
+    .canvas-item input, .canvas-item textarea {
+      width: 100%;
+      border: 1px solid var(--border-color);
+      padding: 0.5rem;
+      margin-top: 0.5rem;
+      border-radius: 4px;
+      box-sizing: border-box;
+    }
+
+    /* Quill Editor Panel */
+    .editor-section {
+      border-top: 2px solid var(--border-color);
+      padding-top: 1.5rem;
+    }
+    #editor-container {
+      height: 200px;
+      background: #fff;
+    }
+    .blog-feed-placeholder {
+      background: #f1f5f9;
+      border: 2px dotted #475569;
+      padding: 2rem;
+      text-align: center;
+      color: #475569;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>CMS Page Builder & Blog Studio</h1>
+    <div>
+      <a href="/live" target="_blank" style="color: #cbd5e1; margin-right: 1.5rem; text-decoration: none;">View Live Site ↗</a>
+      <button class="btn" onclick="saveLayout()">Save Site Design</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- Component Selector Panel -->
+    <div class="sidebar">
+      <div>
+        <h3>1. Drag elements to layout</h3>
+        <div class="draggable-card" draggable="true" data-type="header">Header Block</div>
+        <div style="margin-top:0.8rem"></div>
+        <div class="draggable-card" draggable="true" data-type="text">Text Content Block</div>
+        <div style="margin-top:0.8rem"></div>
+        <div class="draggable-card" draggable="true" data-type="image">Media (Image URL) Block</div>
+        <div style="margin-top:0.8rem"></div>
+        <div class="draggable-card" draggable="true" data-type="blog-feed">Blog Feed Placeholder</div>
+      </div>
+
+      <!-- Publish Blog Post Section -->
+      <div class="editor-section">
+        <h3>2. Write & Publish a Post</h3>
+        <input type="text" id="post-title" placeholder="Enter post title..." style="width:100%; padding: 0.5rem; margin-bottom: 0.5rem; box-sizing: border-box; border:1px solid var(--border-color); border-radius:4px;">
+        <div id="editor-container"></div>
+        <button class="btn" onclick="publishPost()" style="width: 100%; margin-top: 0.8rem; background: #10b981;">Publish Post</button>
+      </div>
+    </div>
+
+    <!-- Active Visual Page Canvas -->
+    <div class="canvas-container">
+      <h3>Visual Web Page Designer (Drop Area)</h3>
+      <div class="canvas" id="canvas">
+        <!-- Rendered elements populate here dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Quill Rich Text Editor Script Library -->
+  <script src="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.js"></script>
+  <script>
+    // Instantiate Rich Text Editor
+    const quill = new Quill('#editor-container', {
+      theme: 'snow',
+      modules: {
+        toolbar: [
+          [{ 'header': [1, 2, false] }],
+          ['bold', 'italic', 'underline'],
+          ['image', 'code-block']
+        ]
+      }
+    });
+
+    const canvas = document.getElementById('canvas');
+    const draggableCards = document.querySelectorAll('.draggable-card');
+
+    // Drag-and-Drop Implementation
+    let activeDragType = null;
+
+    draggableCards.forEach(card => {
+      card.addEventListener('dragstart', () => {
+        activeDragType = card.getAttribute('data-type');
+      });
+    });
+
+    canvas.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      canvas.classList.add('dragover');
+    });
+
+    canvas.addEventListener('dragleave', () => {
+      canvas.classList.remove('dragover');
+    });
+
+    canvas.addEventListener('drop', (e) => {
+      e.preventDefault();
+      canvas.classList.remove('dragover');
+      if (activeDragType) {
+        addBlockToCanvas(activeDragType, '');
+        activeDragType = null;
+      }
+    });
+
+    function addBlockToCanvas(type, contentValue = '') {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'canvas-item';
+      wrapper.setAttribute('data-type', type);
+
+      const deleteBtn = document.createElement('button');
+      deleteBtn.className = 'delete-btn';
+      deleteBtn.innerHTML = '&times;';
+      deleteBtn.onclick = () => wrapper.remove();
+      wrapper.appendChild(deleteBtn);
+
+      if (type === 'header') {
+        wrapper.innerHTML += `
+          <label style="font-weight:bold; color: #1e293b;">Site Title/Header:</label>
+          <input type="text" class="element-data" value="${contentValue}" placeholder="Welcome to my awesome blog">
+        `;
+      } else if (type === 'text') {
+        wrapper.innerHTML += `
+          <label style="font-weight:bold; color: #1e293b;">Intro/Bio Text Block:</label>
+          <textarea class="element-data" rows="3" placeholder="Write some introductory paragraphs here...">${contentValue}</textarea>
+        `;
+      } else if (type === 'image') {
+        wrapper.innerHTML += `
+          <label style="font-weight:bold; color: #1e293b;">Featured Image URL:</label>
+          <input type="text" class="element-data" value="${contentValue}" placeholder="https://images.unsplash.com/photo-example...">
+        `;
+      } else if (type === 'blog-feed') {
+        wrapper.innerHTML += `
+          <div class="blog-feed-placeholder">
+            📰 [Dynamic Blog Post Feed Element]
+            <small style="display:block; font-weight:normal; color:#64748b; margin-top:0.4rem">
+              This layout slot will dynamically display all your database-fetched posts on your live website.
+            </small>
+          </div>
+          <input type="hidden" class="element-data" value="feed_placeholder">
+        `;
+      }
+
+      wrapper.appendChild(deleteBtn);
+      canvas.appendChild(wrapper);
+    }
+
+    // Save configuration of canvas structure to backend
+    async function saveLayout() {
+      const items = canvas.querySelectorAll('.canvas-item');
+      const structure = [];
+
+      items.forEach(item => {
+        const type = item.getAttribute('data-type');
+        const value = item.querySelector('.element-data').value;
+        structure.push({ type, value });
+      });
+
+      const response = await fetch('/api/layout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ structure })
+      });
+
+      const resData = await response.json();
+      alert(resData.message || "Layout saved!");
+    }
+
+    // Populate existing configuration on page load
+    async function loadLayout() {
+      const response = await fetch('/api/layout');
+      const data = await response.json();
+      if (data.structure && data.structure.length > 0) {
+        canvas.innerHTML = ''; // Clear empty state placeholder
+        data.structure.forEach(item => {
+          addBlockToCanvas(item.type, item.value);
+        });
+      }
+    }
+
+    // Convert Rich-Text editor state to HTML structure and post to db
+    async function publishPost() {
+      const title = document.getElementById('post-title').value;
+      const content = quill.getSemanticHTML(); // Translates editor contents to standard semantic HTML
+
+      if (!title || content === '<p></p>') {
+        alert("Please enter a title and text content first.");
+        return;
+      }
+
+      const response = await fetch('/api/posts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, content })
+      });
+
+      const data = await response.json();
+      if (response.ok) {
+        alert("Successfully Published Post!");
+        document.getElementById('post-title').value = '';
+        quill.setText('');
+      } else {
+        alert("Error publishing: " + data.error);
+      }
+    }
+
+    loadLayout();
+  </script>
+</body>
+</html>

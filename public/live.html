@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live Generated Website</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      line-height: 1.6;
+      color: #333;
+      margin: 0;
+      padding: 0;
+      background-color: #fafafa;
+    }
+    .wrapper {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 2rem 1rem;
+    }
+    .header-block {
+      text-align: center;
+      margin-bottom: 2.5rem;
+    }
+    .header-block h1 {
+      font-size: 2.5rem;
+      color: #1e293b;
+      margin: 0;
+    }
+    .text-block {
+      font-size: 1.15rem;
+      color: #4b5563;
+      margin-bottom: 2rem;
+    }
+    .image-block img {
+      width: 100%;
+      max-height: 450px;
+      object-fit: cover;
+      border-radius: 8px;
+      margin-bottom: 2rem;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+    }
+    
+    /* Live Post Feeds */
+    .blog-section h2 {
+      border-bottom: 2px solid #e2e8f0;
+      padding-bottom: 0.5rem;
+      color: #1e293b;
+    }
+    .post-card {
+      background: white;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+    }
+    .post-card h3 {
+      margin-top: 0;
+      color: #2563eb;
+    }
+    .post-meta {
+      font-size: 0.85rem;
+      color: #6b7280;
+      margin-bottom: 1rem;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="wrapper" id="live-site-content">
+    <p style="text-align: center; color: #666;">Assembling layout components...</p>
+  </div>
+
+  <script>
+    async function assembleLiveSite() {
+      const contentContainer = document.getElementById('live-site-content');
+      
+      try {
+        // 1. Get current layout structure
+        const layoutRes = await fetch('/api/layout');
+        const { structure } = await layoutRes.json();
+        
+        if (!structure || structure.length === 0) {
+          contentContainer.innerHTML = `<h2 style="text-align:center;">Site is currently under construction!</h2>`;
+          return;
+        }
+
+        contentContainer.innerHTML = ''; // Clear loading content
+
+        // 2. Map through layout structural instructions
+        for (const item of structure) {
+          if (item.type === 'header') {
+            const hBlock = document.createElement('div');
+            hBlock.className = 'header-block';
+            hBlock.innerHTML = `<h1>${escapeHTML(item.value)}</h1>`;
+            contentContainer.appendChild(hBlock);
+          } 
+          
+          else if (item.type === 'text') {
+            const tBlock = document.createElement('div');
+            tBlock.className = 'text-block';
+            tBlock.innerHTML = `<p>${escapeHTML(item.value).replace(/\n/g, '<br>')}</p>`;
+            contentContainer.appendChild(tBlock);
+          } 
+          
+          else if (item.type === 'image') {
+            if (item.value) {
+              const imgBlock = document.createElement('div');
+              imgBlock.className = 'image-block';
+              imgBlock.innerHTML = `<img src="${item.value}" alt="Uploaded Cover Art Content">`;
+              contentContainer.appendChild(imgBlock);
+            }
+          } 
+          
+          else if (item.type === 'blog-feed') {
+            // Render blog post feed placeholder block into live database container
+            const feedContainer = document.createElement('div');
+            feedContainer.className = 'blog-section';
+            feedContainer.innerHTML = `<h2>Recent Blog Entries</h2><div id="posts-feed">Querying entries...</div>`;
+            contentContainer.appendChild(feedContainer);
+            
+            // Query dynamic post entries and render them inside the block container
+            fetchAndRenderPosts();
+          }
+        }
+
+      } catch (err) {
+        console.error(err);
+        contentContainer.innerHTML = `<p style="color:red;">Error loading site structure.</p>`;
+      }
+    }
+
+    async function fetchAndRenderPosts() {
+      const feed = document.getElementById('posts-feed');
+      try {
+        const response = await fetch('/api/posts');
+        const posts = await response.json();
+        
+        if (posts.length === 0) {
+          feed.innerHTML = `<p style="color: #666;">No blog posts have been published yet.</p>`;
+          return;
+        }
+
+        feed.innerHTML = '';
+        posts.forEach(post => {
+          const card = document.createElement('article');
+          card.className = 'post-card';
+          
+          const formattedDate = new Date(post.created_at).toLocaleDateString(undefined, {
+            year: 'numeric', month: 'long', day: 'numeric'
+          });
+
+          card.innerHTML = `
+            <h3>${escapeHTML(post.title)}</h3>
+            <div class="post-meta">Published on ${formattedDate}</div>
+            <div class="post-body-content">${post.content}</div>
+          `;
+          feed.appendChild(card);
+        });
+      } catch (err) {
+        feed.innerHTML = `<p style="color:red;">Failed to retrieve active posts database.</p>`;
+      }
+    }
+
+    function escapeHTML(str) {
+      return str.replace(/[&<>'"]/g, 
+        tag => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          "'": '&#39;',
+          '"': '&quot;'
+        }[tag] || tag)
+      );
+    }
+
+    assembleLiveSite();
+  </script>
+</body>
+</html>
